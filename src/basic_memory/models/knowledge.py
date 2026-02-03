@@ -43,6 +43,7 @@ class Entity(Base):
         Index("ix_entity_created_at", "created_at"),  # For timeline queries
         Index("ix_entity_updated_at", "updated_at"),  # For timeline queries
         Index("ix_entity_project_id", "project_id"),  # For project filtering
+        Index("ix_entity_checksum", "checksum"),  # For move detection
         # Project-specific uniqueness constraints
         Index(
             "uix_entity_permalink_project",

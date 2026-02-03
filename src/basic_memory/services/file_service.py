@@ -370,7 +370,9 @@ class FileService:
             )
             raise FileOperationError(f"Failed to move file {source} -> {destination}: {e}")
 
-    async def update_frontmatter(self, path: FilePath, updates: Dict[str, Any]) -> str:
+    async def update_frontmatter(
+        self, path: FilePath, updates: Dict[str, Any], content: Optional[str] = None
+    ) -> str:
         """Update frontmatter fields in a file while preserving all content.
 
         Only modifies the frontmatter section, leaving all content untouched.
@@ -382,6 +384,8 @@ class FileService:
         Args:
             path: Path to markdown file (Path or string)
             updates: Dict of frontmatter fields to update
+            content: Optional content string. If provided, used instead of reading from file.
+                    Optimization for when content is already known.
 
         Returns:
             Checksum of updated file
@@ -395,9 +399,11 @@ class FileService:
         full_path = path_obj if path_obj.is_absolute() else self.base_path / path_obj
 
         try:
-            # Read current content using aiofiles
-            async with aiofiles.open(full_path, mode="r", encoding="utf-8") as f:
-                content = await f.read()
+            # Use provided content or read from file
+            if content is None:
+                # Read current content using aiofiles
+                async with aiofiles.open(full_path, mode="r", encoding="utf-8") as f:
+                    content = await f.read()
 
             # Parse current frontmatter with proper error handling for malformed YAML
             current_fm = {}

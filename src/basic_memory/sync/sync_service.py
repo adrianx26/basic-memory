@@ -669,6 +669,10 @@ class SyncService:
             ctime=file_metadata.created_at.timestamp(),
         )
 
+        # Track if file was modified during sync (e.g. by permalink update)
+        # If so, we can use the checksum returned by update_frontmatter
+        final_checksum = None
+
         # if the file contains frontmatter, resolve a permalink (unless disabled)
         if file_contains_frontmatter and not self.app_config.disable_permalinks:
             # Resolve permalink - skip conflict checks during bulk sync for performance
@@ -683,7 +687,10 @@ class SyncService:
                 )
 
                 entity_markdown.frontmatter.metadata["permalink"] = permalink
-                await self.file_service.update_frontmatter(path, {"permalink": permalink})
+                # Pass file_content to avoid re-reading
+                final_checksum = await self.file_service.update_frontmatter(
+                    path, {"permalink": permalink}, content=file_content
+                )
 
         # Create/update entity and relations in one path
         logger.debug(f"{'Creating' if new else 'Updating'} entity from markdown, path={path}")
@@ -692,9 +699,10 @@ class SyncService:
         )
 
         # After updating relations, we need to compute the checksum again
-        # This is necessary for files with wikilinks to ensure consistent checksums
-        # after relation processing is complete
-        final_checksum = await self.file_service.compute_checksum(path)
+        # If we updated the file (permalink change), use that checksum
+        # Otherwise compute from content we already read (avoids file I/O)
+        if final_checksum is None:
+            final_checksum = await file_utils.compute_checksum(file_content)
 
         # Update checksum, timestamps, and file metadata from file system
         # Store mtime/size for efficient change detection in future scans
